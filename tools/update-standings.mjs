@@ -22,8 +22,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let last = 0;
 async function api(p) {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const wait = last + Number(process.env.TSDB_GAP_MS || 2500) - Date.now();
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const wait = last + Number(process.env.TSDB_GAP_MS || 7000) - Date.now();
     if (wait > 0) await sleep(wait);
     last = Date.now();
     try {
@@ -31,7 +31,7 @@ async function api(p) {
       if (res.ok) return await res.json();
       console.log(`  HTTP ${res.status} → bekleniyor`);
     } catch (e) { console.log('  ağ hatası:', e.message); }
-    await sleep(20000 * (attempt + 1));
+    await sleep(Number(process.env.TSDB_BACKOFF_MS || 65000)); // sınır 1 dakikada sıfırlanır
   }
   throw new Error('Veri alınamadı: ' + p);
 }
@@ -98,4 +98,6 @@ for (const lg of LEAGUES) {
     console.error(lg, 'HATA:', e.message);
   }
 }
-if (failures === LEAGUES.length) process.exit(1);
+// Bazı ligler başarısız olsa bile biten ligler kaydedilir; bir sonraki saatlik
+// çalışma kalan haftaları kaldığı yerden tamamlar.
+if (failures) console.log(`${failures} lig bu sefer tamamlanamadı, bir sonraki çalışmada denenecek.`);
