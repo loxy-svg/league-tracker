@@ -69,7 +69,8 @@ async function fetchWithRetry(path) {
   for (let attempt = 0; attempt < 3; attempt++) {
     await takeToken();
     let res;
-    try { res = await fetch(BASE + path); } catch { res = null; }
+    // cache: 'no-store' → tarayıcının eski cevabı önbellekten vermesini engeller (canlı skorlar için şart)
+    try { res = await fetch(BASE + path, { cache: 'no-store' }); } catch { res = null; }
     if (res && res.ok) {
       try { return await res.json(); } catch { /* yoğunluk sayfası gelmiş olabilir */ }
     }
