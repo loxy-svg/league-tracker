@@ -196,6 +196,69 @@ export async function standings(leagueId) {
   return { table, fetchedAt: r.fetchedAt, stale: r.stale, warning: r.warning };
 }
 
+// ---------- Tam puan tablosu ----------
+// Ücretsiz kaynak resmi tabloda sadece ilk 5 takımı veriyor. Bu yüzden
+// bütün haftaların (round) maç sonuçlarını alıp tabloyu kendimiz hesaplıyoruz.
+// Bitmiş haftalar kalıcı saklanır, sonraki açılışlarda sadece son hafta yenilenir.
+const FINISHED = ['FT', 'AET', 'PEN', 'Match Finished', 'AOT'];
+
+async function round(leagueId, r) {
+  const key = `round:${leagueId}:${r}`;
+  const hit = cacheGet(key);
+  const allDone = list => list.length > 0 && list.every(e => FINISHED.includes(e.strStatus) || e.strPostponed === 'yes');
+  if (hit && allDone(hit.data?.events || [])) return hit.data.events; // bitmiş hafta değişmez
+  const res = await get(`eventsround.php?id=${leagueId}&r=${r}&s=${SEASON}`, key, 300);
+  return res.data?.events || [];
+}
+
+// Önce GitHub Actions'ın saatlik hazırladığı tabloyu dene (anında açılır).
+// Yoksa ya da 3 saatten eskiyse tabloyu tarayıcıda hesapla.
+async function precomputed(leagueId) {
+  try {
+    const res = await fetch(`data/standings-${leagueId}.json`, { cache: 'no-cache' });
+    if (!res.ok) return null;
+    const j = await res.json();
+    const at = Date.parse(j.updatedAt);
+    if (!j.table?.length || Date.now() - at > 3 * 3600 * 1000) return null;
+    return { table: j.table, computed: true, fetchedAt: at, stale: false };
+  } catch { return null; }
+}
+
+export async function fullStandings(leagueId, onProgress = () => {}) {
+  const pre = await precomputed(leagueId);
+  if (pre) return pre;
+  const official = await standings(leagueId);
+  const played = Math.max(0, ...official.table.map(t => t.played || 0));
+  if (!played) return { ...official, computed: false };
+  const last = played + 1; // devam eden hafta da dahil
+  const rows = new Map();
+  const row = (id, name, badge) => {
+    if (!rows.has(id)) rows.set(id, { team: { id, name, logo: tiny(badge) }, played: 0, win: 0, draw: 0, lose: 0, goalsFor: 0, goalsAgainst: 0, points: 0, results: [] });
+    return rows.get(id);
+  };
+  let done = 0;
+  const rounds = await Promise.all(Array.from({ length: last }, (_, i) => round(leagueId, i + 1).then(evs => { onProgress(++done, last); return evs; })));
+  for (const ev of rounds.flat()) {
+    const h = row(ev.idHomeTeam, ev.strHomeTeam, ev.strHomeTeamBadge);
+    const a = row(ev.idAwayTeam, ev.strAwayTeam, ev.strAwayTeamBadge);
+    if (!FINISHED.includes(ev.strStatus) || ev.intHomeScore === null || ev.intHomeScore === '') continue;
+    const hs = Number(ev.intHomeScore), as = Number(ev.intAwayScore), ts = toTs(ev);
+    for (const [t, gf, ga] of [[h, hs, as], [a, as, hs]]) {
+      t.played++; t.goalsFor += gf; t.goalsAgainst += ga;
+      const res = gf > ga ? 'W' : gf === ga ? 'D' : 'L';
+      if (res === 'W') { t.win++; t.points += 3; } else if (res === 'D') { t.draw++; t.points += 1; } else t.lose++;
+      t.results.push([ts, res]);
+    }
+  }
+  const table = [...rows.values()].map(t => ({
+    ...t, goalsDiff: t.goalsFor - t.goalsAgainst,
+    form: t.results.sort((x, y) => x[0] - y[0]).slice(-5).map(x => x[1]).join(''),
+    description: '',
+  })).sort((x, y) => y.points - x.points || y.goalsDiff - x.goalsDiff || y.goalsFor - x.goalsFor || x.team.name.localeCompare(y.team.name, 'tr'));
+  table.forEach((t, i) => { t.rank = i + 1; delete t.results; });
+  return { table, computed: true, fetchedAt: Date.now(), stale: official.stale };
+}
+
 export async function leagueTeams(leagueId) {
   const lg = LEAGUES.find(l => l.id === leagueId);
   const r = await get(`search_all_teams.php?l=${encodeURIComponent(lg.apiName)}`, `teams:${leagueId}`, 24 * 3600);
