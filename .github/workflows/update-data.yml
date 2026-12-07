@@ -1,0 +1,39 @@
+# Her saat başı puan tablolarını günceller ve siteye kaydeder.
+# GitHub → Actions sekmesinden "Run workflow" ile elle de çalıştırılabilir.
+name: Puan tablolarını güncelle
+
+on:
+  schedule:
+    - cron: '23 * * * *'   # her saatin 23. dakikası (UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tabloları hesapla
+        run: node tools/update-standings.mjs
+      - name: Değişiklik varsa kaydet
+        run: |
+          git config user.name "league-tracker-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "Değişiklik yok."
+          else
+            git commit -m "Puan tabloları güncellendi"
+            git pull --rebase
+            git push
+          fi
