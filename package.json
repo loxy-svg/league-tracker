@@ -1,0 +1,19 @@
+{
+  "name": "league-tracker",
+  "version": "1.0.0",
+  "description": "League Tracker — 2026/27 sezonu canlı skor, fikstür ve puan durumu platformu",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
+    "test": "node --test tests/date-rollover.test.js"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "private": true
+}
