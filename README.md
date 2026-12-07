@@ -2,6 +2,20 @@
 
 Trendyol Süper Lig, Premier League, La Liga, Serie A, Bundesliga ve Ligue 1 için canlı skor, fikstür, puan durumu, kadro, oyuncu, transfer ve haber platformu.
 
+## 🌐 Canlı site: https://loxy-svg.github.io/league-tracker/
+
+Linke tıklayınca site doğrudan açılır, kurulum gerekmez. Bu sürüm `docs/` klasöründedir; tamamen tarayıcıda çalışır, verileri kayıt gerektirmeyen ücretsiz **TheSportsDB** kaynağından canlı olarak alır ve GitHub Pages ile yayınlanır.
+
+| | `docs/` (canlı site) | `server/` + `public/` (tam sürüm) |
+|---|---|---|
+| Nasıl açılır | Link ile, doğrudan | `npm start` ile kendi bilgisayarında |
+| Veri kaynağı | TheSportsDB (anahtarsız) | API-Football (ücretsiz API anahtarı gerekir) |
+| Sınırlar | Lig başına günde en fazla 3 maç, puan tablosunda ilk 5 takım, dakika dakika canlı skor yok | Kadro, oyuncu istatistikleri, transferler, gol krallığı dahil |
+
+Aşağıdaki kurulum adımları **tam sürüm** içindir.
+
+---
+
 Sitede **hiç sabit veya uydurma veri yoktur.** Bütün maç, takım ve oyuncu verileri her seferinde gerçek bir futbol API'sinden (API-Football) alınır. Veri alınamazsa site bunu açıkça söyler ve tahmini skor göstermez.
 
 ---

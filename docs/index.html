@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>League Tracker — Güncel skorlar, fikstürler, puan durumları</title>
+  <meta name="description" content="Süper Lig ve Avrupa'nın 5 büyük ligi için canlı skorlar, fikstür ve puan durumu.">
+  <meta name="theme-color" content="#120a2e">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://www.thesportsdb.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="#/" aria-label="League Tracker ana sayfa">
+        <img src="img/logo.svg" alt="" width="40" height="40"><span>League<b>Tracker</b></span>
+      </a>
+      <button class="menu-toggle" aria-label="Menüyü aç/kapat"><i></i><i></i><i></i></button>
+      <nav class="nav" aria-label="Ana menü">
+        <a href="#/">Ana Sayfa</a>
+        <a href="#/fikstur">Fikstür</a>
+        <a href="#/puan-durumu">Puan Durumu</a>
+        <a href="#/takimlar">Takımlar</a>
+        <a href="#/favoriler">Favorilerim</a>
+      </nav>
+      <a class="icon-btn" href="#/favoriler" title="Favoriler" aria-label="Favoriler"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></a>
+      <a class="icon-btn" href="#/favoriler" title="Bildirimler" aria-label="Bildirimler"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></a>
+    </div>
+    <div class="datebar"><div class="topbar-in"><span id="today-label">Tarih alınıyor…</span></div></div>
+  </header>
+
+  <main id="main" tabindex="-1"></main>
+
+  <footer class="footer">
+    <div class="topbar-in">
+      <span>League Tracker · 2026/2027 sezonu</span>
+      <span class="muted">Veriler: <a href="https://www.thesportsdb.com" target="_blank" rel="noopener">TheSportsDB</a> · Saatler Türkiye saatidir.</span>
+    </div>
+  </footer>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
