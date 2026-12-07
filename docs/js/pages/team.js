@@ -1,7 +1,7 @@
 // pages/team.js — Takım profili
 import { esc, img } from '../utils.js';
 import { panel, loader, errorBox, matchRow, standingsTable, favButton } from '../components.js';
-import { LEAGUES, team as getTeam, teamPlayers, teamLast, teamNext, standings } from '../data.js';
+import { LEAGUES, team as getTeam, teamPlayers, teamLast, teamNext, fullStandings } from '../data.js';
 
 const GROUPS = [
   ['Kaleci', /goal/i], ['Defans', /back|defen/i], ['Orta Saha', /midfield/i], ['Forvet', /forward|wing|striker|attack/i],
@@ -49,8 +49,10 @@ export async function render(el, [id]) {
        <div class="group-h">Gelecek maçlar</div>${next.length ? next.map(f => matchRow(f, { showDate: true })).join('') : '<div class="empty">Planlanmış maç bilgisi yok</div>'}`));
   });
 
-  if (lg) standings(lg.id).then(r => {
-    set('#t-table', panel('Puan Durumu', standingsTable(r.table, { compact: true, highlight: [String(id)] }), { link: { href: `#/puan-durumu/${lg.id}`, text: 'Tümü' } }));
+  if (lg) fullStandings(lg.id, (n, total) => set('#t-table', panel('Puan Durumu', `<div class="loader small"><span class="spinner"></span>Hesaplanıyor (${n}/${total})</div>`))).then(r => {
+    const i = r.table.findIndex(x => String(x.team.id) === String(id));
+    const from = Math.max(0, Math.min(i - 3, r.table.length - 7));
+    set('#t-table', panel('Puan Durumu', standingsTable(i >= 0 ? r.table.slice(from, from + 7) : r.table, { compact: true, highlight: [String(id)] }), { link: { href: `#/puan-durumu/${lg.id}`, text: 'Tümü' } }));
   }).catch(err => set('#t-table', panel('Puan Durumu', errorBox(err, false))));
 
   teamPlayers(id).then(players => {
