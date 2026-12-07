@@ -213,21 +213,33 @@ async function round(leagueId, r) {
 
 // Önce GitHub Actions'ın saatlik hazırladığı tabloyu dene (anında açılır).
 // Yoksa ya da 3 saatten eskiyse tabloyu tarayıcıda hesapla.
+// İki yerden denenir: sitenin kendi kopyası ve GitHub deposunun ham dosyası
+// (ham dosya, site yeniden yayınlanmadan da birkaç dakika içinde güncellenir).
+const RAW = 'https://raw.githubusercontent.com/loxy-svg/league-tracker/main/docs/data/';
 async function precomputed(leagueId) {
-  try {
-    const res = await fetch(`data/standings-${leagueId}.json`, { cache: 'no-cache' });
-    if (!res.ok) return null;
-    const j = await res.json();
-    const at = Date.parse(j.updatedAt);
-    if (!j.table?.length || Date.now() - at > 3 * 3600 * 1000) return null;
-    return { table: j.table, computed: true, fetchedAt: at, stale: false };
-  } catch { return null; }
+  let best = null;
+  for (const url of [`data/standings-${leagueId}.json`, `${RAW}standings-${leagueId}.json`]) {
+    try {
+      const res = await fetch(url, { cache: 'no-cache' });
+      if (!res.ok) continue;
+      const j = await res.json();
+      const at = Date.parse(j.updatedAt);
+      if (j.table?.length && (!best || at > best.fetchedAt)) best = { table: j.table, computed: true, fetchedAt: at, stale: false };
+    } catch { /* diğer kaynağı dene */ }
+  }
+  if (best && Date.now() - best.fetchedAt > 3 * 3600 * 1000) best.stale = true; // eskiyse uyarı göster
+  return best;
 }
 
 export async function fullStandings(leagueId, onProgress = () => {}) {
   const pre = await precomputed(leagueId);
-  if (pre) return pre;
+  if (pre && !pre.stale) return pre;
   const official = await standings(leagueId);
+  try { return await computeFromRounds(leagueId, official, onProgress); }
+  catch (e) { return pre || { ...official, computed: false }; } // en kötü ihtimalle resmi ilk 5
+}
+
+async function computeFromRounds(leagueId, official, onProgress) {
   const played = Math.max(0, ...official.table.map(t => t.played || 0));
   if (!played) return { ...official, computed: false };
   const last = played + 1; // devam eden hafta da dahil
