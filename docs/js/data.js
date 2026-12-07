@@ -12,7 +12,7 @@
 import { istanbulYmd } from './utils.js';
 
 const BASE = 'https://www.thesportsdb.com/api/v1/json/123/';
-const GAP_MS = 2100;          // iki istek arası bekleme (dakikada ~28 istek)
+
 const CACHE_PREFIX = 'lt2:';
 
 export const LEAGUES = [
@@ -50,11 +50,24 @@ let lastAt = 0;
 const inflight = new Map();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// "Jeton kovası": ilk 8 istek beklemeden gider (sayfa hızlı açılır),
+// sonra her 3 saniyede bir yeni hak birikir → dakikada 30 sınırının altında kalır.
+const BUCKET_MAX = 8, REFILL_MS = 3000;
+let tokens = BUCKET_MAX, refillAt = Date.now();
+async function takeToken() {
+  for (;;) {
+    const now = Date.now();
+    const gained = Math.floor((now - refillAt) / REFILL_MS);
+    if (gained > 0) { tokens = Math.min(BUCKET_MAX, tokens + gained); refillAt += gained * REFILL_MS; }
+    if (tokens >= BUCKET_MAX) refillAt = now;
+    if (tokens > 0 && now >= lastAt) { tokens--; return; }
+    await sleep(Math.max(250, Math.min(REFILL_MS - (now - refillAt), lastAt - now)));
+  }
+}
+
 async function fetchWithRetry(path) {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const wait = lastAt + GAP_MS - Date.now();
-    if (wait > 0) await sleep(wait);
-    lastAt = Date.now();
+    await takeToken();
     let res;
     try { res = await fetch(BASE + path); } catch { res = null; }
     if (res && res.ok) {
@@ -164,7 +177,8 @@ export async function leagueDay(leagueId, date) {
   const r = await get(`eventsday.php?d=${date}&l=${leagueId}`, `day:${date}:${leagueId}`, ttl);
   const list = (r.data?.events || []).filter(e => e.strSport === 'Soccer' || !e.strSport);
   list.forEach(rememberLeagueLogo);
-  const fixtures = list.map(slimEvent).filter(f => istanbulYmd(new Date(f.timestamp * 1000)) === date);
+  const fixtures = list.map(slimEvent).filter(f => istanbulYmd(new Date(f.timestamp * 1000)) === date)
+    .sort((x, y) => x.timestamp - y.timestamp);
   // geçmiş gün ve hepsi bitmişse kalıcı sakla
   if (date < today && fixtures.every(f => f.status.group !== 'live' && f.status.group !== 'scheduled')) cachePut(`day:${date}:${leagueId}`, r.data);
   return { fixtures, fetchedAt: r.fetchedAt, stale: r.stale, warning: r.warning };
