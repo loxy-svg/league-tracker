@@ -65,9 +65,15 @@ async function takeToken() {
   }
 }
 
-async function fetchWithRetry(path) {
+// Sayfa değişince "gen" artar; eski sayfanın tekrar denemeleri hemen bırakılır,
+// böylece yeni sayfanın isteği sırada beklemez.
+let gen = 0;
+const cancelled = () => new DataError('İptal edildi', 'CANCELLED');
+
+async function fetchWithRetry(path, myGen) {
   for (let attempt = 0; attempt < 3; attempt++) {
     await takeToken();
+    if (myGen !== gen) throw cancelled();
     let res;
     // cache: 'no-store' → tarayıcının eski cevabı önbellekten vermesini engeller (canlı skorlar için şart)
     try { res = await fetch(BASE + path, { cache: 'no-store' }); } catch { res = null; }
@@ -76,6 +82,7 @@ async function fetchWithRetry(path) {
     }
     // 429 (yoğunluk) veya ağ hatası → biraz bekle ve tekrar dene
     lastAt = Date.now() + (attempt === 0 ? 8000 : 25000);
+    if (myGen !== gen) throw cancelled();
   }
   throw new DataError('Veri kaynağı şu an çok yoğun. Birkaç saniye sonra sayfayı yenileyin.', 'BUSY');
 }
@@ -85,17 +92,21 @@ async function pump() {
   running = true;
   while (queue.length) {
     const job = queue.shift();
-    try { job.resolve(await fetchWithRetry(job.path)); } catch (e) { job.reject(e); }
+    try { job.resolve(await fetchWithRetry(job.path, job.gen)); } catch (e) { job.reject(e); }
   }
   running = false;
 }
 
 function queuedFetch(path) {
-  return new Promise((resolve, reject) => { queue.push({ path, resolve, reject }); pump(); });
+  return new Promise((resolve, reject) => { queue.push({ path, gen, resolve, reject }); pump(); });
 }
 
 export function cancelPending() {
-  while (queue.length) queue.shift().reject(new DataError('İptal edildi', 'CANCELLED'));
+  gen++;
+  inflight.clear();
+  while (queue.length) queue.shift().reject(cancelled());
+  // Önceki sayfa yüzünden uzun beklemeye girildiyse yeni sayfa için kısa tut
+  lastAt = Math.min(lastAt, Date.now() + 3000);
 }
 
 /**
