@@ -1,7 +1,7 @@
 // components.js — Sayfalarda tekrar kullanılan arayüz parçaları
 import { esc, img, hhmm, ago, shortDate, dateOfTs } from './utils.js';
 import { favorites } from './store.js';
-import { LEAGUES, leagueLogo } from './data.js';
+import { LEAGUES, ALL_COMPETITIONS, leagueLogo } from './data.js';
 
 export const icon = {
   star: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
@@ -53,7 +53,7 @@ function score(f) {
   return `<span class="sc ${f.status.group === 'live' ? 'live' : ''}">${f.goals.home} - ${f.goals.away}</span>`;
 }
 
-const leagueOf = id => LEAGUES.find(l => l.id === id);
+const leagueOf = id => ALL_COMPETITIONS.find(l => l.id === id);
 
 // Ana liste satırı (görseldeki "Canlı Maçlar" listesi gibi)
 export function matchRow(f, { showDate = false, showLeague = true } = {}) {
