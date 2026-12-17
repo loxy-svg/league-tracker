@@ -25,6 +25,21 @@ export const LEAGUES = [
 ];
 export const SEASON = '2026-2027';
 
+// Avrupa kupaları ve yerel kupalar (sadece Fikstür / Bugünün Maçları'nda gösterilir).
+// Bu haftanın maçları docs/data/cups-week.json dosyasında hazır durur.
+export const CUPS = [
+  { id: 4480, name: 'UEFA Şampiyonlar Ligi', short: 'Şampiyonlar Ligi', country: 'Avrupa' },
+  { id: 4481, name: 'UEFA Avrupa Ligi', short: 'Avrupa Ligi', country: 'Avrupa' },
+  { id: 5071, name: 'UEFA Konferans Ligi', short: 'Konferans Ligi', country: 'Avrupa' },
+  { id: 4482, name: 'FA Cup', short: 'FA Cup', country: 'İngiltere' },
+  { id: 4570, name: 'EFL Cup (Lig Kupası)', short: 'EFL Cup', country: 'İngiltere' },
+  { id: 4483, name: 'Copa del Rey (Kral Kupası)', short: 'Kral Kupası', country: 'İspanya' },
+  { id: 4506, name: 'Coppa Italia', short: 'Coppa Italia', country: 'İtalya' },
+  { id: 4485, name: 'DFB-Pokal', short: 'DFB-Pokal', country: 'Almanya' },
+  { id: 4484, name: 'Coupe de France', short: 'Fransa Kupası', country: 'Fransa' },
+];
+export const ALL_COMPETITIONS = [...LEAGUES, ...CUPS];
+
 export class DataError extends Error {
   constructor(message, code) { super(message); this.code = code; }
 }
@@ -132,7 +147,7 @@ async function get(path, key, ttl) {
 
 // ---------- Normalleştirme ----------
 const LIVE = ['1H', 'HT', '2H', 'ET', 'BT', 'P', 'LIVE', 'INT', 'SUSP'];
-const DONE = ['FT', 'AET', 'PEN', 'Match Finished', 'AOT'];
+const DONE = ['FT', 'AET', 'PEN', 'AP', 'Match Finished', 'AOT'];
 const NS = ['NS', 'Not Started', 'TBD', ''];
 
 function toTs(e) {
@@ -156,7 +171,7 @@ function statusOf(e) {
 }
 
 export function slimEvent(e) {
-  const lg = LEAGUES.find(l => l.id === Number(e.idLeague));
+  const lg = ALL_COMPETITIONS.find(l => l.id === Number(e.idLeague));
   return {
     id: e.idEvent,
     timestamp: toTs(e),
@@ -195,6 +210,30 @@ export async function leagueDay(leagueId, date) {
   // geçmiş gün ve hepsi bitmişse kalıcı sakla
   if (date < today && fixtures.every(f => f.status.group !== 'live' && f.status.group !== 'scheduled')) cachePut(`day:${date}:${leagueId}`, r.data);
   return { fixtures, fetchedAt: r.fetchedAt, stale: r.stale, warning: r.warning };
+}
+
+// Bu haftanın kupa maçları: önce hazır dosyadan, bugün ve geçmiş günlerde
+// bitmemiş maç varsa o kupa için canlı veri de istenir.
+let cupsWeek = null;
+function loadCupsWeek() {
+  if (!cupsWeek) {
+    cupsWeek = fetch(`data/cups-week.json`, { cache: 'no-cache' })
+      .then(r => (r.ok ? r.json() : { events: [] }))
+      .catch(() => ({ events: [] }));
+  }
+  return cupsWeek;
+}
+export async function cupDay(date) {
+  const file = await loadCupsWeek();
+  const all = (file.events || []).map(slimEvent).filter(f => istanbulYmd(new Date(f.timestamp * 1000)) === date);
+  const today = istanbulYmd();
+  const byId = new Map(all.map(f => [f.id, f]));
+  if (date <= today) {
+    const open = [...new Set(all.filter(f => f.status.group !== 'finished' && f.status.group !== 'other').map(f => f.league.id))];
+    await Promise.all(open.map(id => leagueDay(id, date).then(r => r.fixtures.forEach(f => byId.set(f.id, f))).catch(() => {})));
+  }
+  const fixtures = [...byId.values()].sort((x, y) => x.timestamp - y.timestamp);
+  return { fixtures, fetchedAt: Date.now(), stale: false };
 }
 
 export async function standings(leagueId) {
