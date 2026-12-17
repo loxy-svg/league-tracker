@@ -92,7 +92,8 @@ async function pump() {
   running = true;
   while (queue.length) {
     const job = queue.shift();
-    try { job.resolve(await fetchWithRetry(job.path, job.gen)); } catch (e) { job.reject(e); }
+    // İptal edilen (eski sayfaya ait) istek hiç sonuçlanmaz; böylece eski sayfa yeni sayfaya hata yazamaz
+    try { job.resolve(await fetchWithRetry(job.path, job.gen)); } catch (e) { if (e.code !== 'CANCELLED') job.reject(e); }
   }
   running = false;
 }
@@ -104,7 +105,7 @@ function queuedFetch(path) {
 export function cancelPending() {
   gen++;
   inflight.clear();
-  while (queue.length) queue.shift().reject(cancelled());
+  queue.length = 0; // bekleyenleri sessizce bırak
   // Önceki sayfa yüzünden uzun beklemeye girildiyse yeni sayfa için kısa tut
   lastAt = Math.min(lastAt, Date.now() + 3000);
 }
