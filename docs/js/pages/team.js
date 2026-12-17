@@ -10,9 +10,13 @@ const big = url => (url ? url.replace(/\/(tiny|small|medium)$/, '') + '/small' :
 
 export async function render(el, [id]) {
   el.innerHTML = loader('Takım bilgileri alınıyor…');
-  let t;
-  try { t = await getTeam(id); } catch (err) { el.innerHTML = errorBox(err); return; }
-  if (!t) { el.innerHTML = '<section class="panel"><div class="empty">Takım bulunamadı.</div></section>'; return; }
+  let t = null, firstErr = null;
+  // En fazla 5 saniye bekle; veri kaynağı yoğunsa yedeğe geç
+  const timeout = new Promise(r => setTimeout(() => r(null), 5000));
+  try { t = await Promise.race([getTeam(id), timeout]); } catch (err) { firstErr = err; }
+  // Veri kaynağı yoğunsa takımı sitenin kendi hazır puan tablolarından bul
+  if (!t) t = await teamFromStandings(id);
+  if (!t) { el.innerHTML = firstErr ? errorBox(firstErr) : '<section class="panel"><div class="empty">Takım bulunamadı.</div></section>'; return; }
   const lg = LEAGUES.find(l => l.id === Number(t.idLeague));
   const teamObj = { id: t.idTeam, name: t.strTeam, logo: t.strBadge ? t.strBadge + '/tiny' : null };
 
@@ -67,6 +71,17 @@ export async function render(el, [id]) {
     }).join('') + (squad.some(p => !used.has(p)) ? card('Diğer', squad.filter(p => !used.has(p))) : '');
     set('#t-squad', panel(`Kadro${squad.length ? ` (${squad.length})` : ''}`, squad.length ? html : '<div class="empty">Kadro bilgisi bu veri kaynağında yok.</div>'));
   }).catch(err => set('#t-squad', panel('Kadro', errorBox(err, false))));
+}
+
+async function teamFromStandings(id) {
+  for (const lg of LEAGUES) {
+    try {
+      const r = await fullStandings(lg.id);
+      const row = r.table.find(x => String(x.team.id) === String(id));
+      if (row) return { idTeam: row.team.id, strTeam: row.team.name, strBadge: row.team.logo ? row.team.logo.replace(/\/tiny$/, '') : null, idLeague: lg.id };
+    } catch { /* sıradaki ligi dene */ }
+  }
+  return null;
 }
 
 function card(name, ps) {
