@@ -5,7 +5,7 @@ import { state, addTimer } from '../state.js';
 import { esc, img, longDate, shortDate, hhmm, addDays, dateOfTs } from '../utils.js';
 import { matchRow, standingsTable, panel, icon, loader, errorBox, freshness, leagueTabs } from '../components.js';
 import { notifications, favorites } from '../store.js';
-import { LEAGUES, leagueDay, standings } from '../data.js';
+import { LEAGUES, CUPS, leagueDay, cupDay, standings } from '../data.js';
 
 const BALL = `<svg viewBox="0 0 200 200" aria-hidden="true"><defs>
   <radialGradient id="bg" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#f4f2ff"/><stop offset=".55" stop-color="#b9b2e8"/><stop offset="1" stop-color="#3b2f86"/></radialGradient></defs>
@@ -19,14 +19,15 @@ const BALL = `<svg viewBox="0 0 200 200" aria-hidden="true"><defs>
 export function loadDay(date, onUpdate) {
   const results = new Map();
   let errors = 0, lastErr = null;
-  const all = LEAGUES.map(l => leagueDay(l.id, date)
-    .then(r => { results.set(l.id, r); })
+  const sources = [...LEAGUES.map(l => [l.id, () => leagueDay(l.id, date)]), ['kupa', () => cupDay(date)]];
+  const all = sources.map(([key, fn]) => fn()
+    .then(r => { results.set(key, r); })
     .catch(e => { errors++; lastErr = e; })
     .finally(() => {
-      const fixtures = LEAGUES.flatMap(x => results.get(x.id)?.fixtures || []);
+      const fixtures = [...LEAGUES.flatMap(x => results.get(x.id)?.fixtures || []), ...(results.get('kupa')?.fixtures || [])];
       const stale = [...results.values()].find(r => r.stale);
       const fetchedAt = Math.min(...[...results.values()].map(r => r.fetchedAt), Date.now());
-      onUpdate({ fixtures, done: results.size + errors, total: LEAGUES.length, errors, lastErr, stale, fetchedAt });
+      onUpdate({ fixtures, done: results.size + errors, total: sources.length, errors, lastErr, stale, fetchedAt });
     }));
   return Promise.all(all);
 }
