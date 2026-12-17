@@ -230,7 +230,11 @@ export async function cupDay(date) {
   const byId = new Map(all.map(f => [f.id, f]));
   if (date <= today) {
     const open = [...new Set(all.filter(f => f.status.group !== 'finished' && f.status.group !== 'other').map(f => f.league.id))];
-    await Promise.all(open.map(id => leagueDay(id, date).then(r => r.fixtures.forEach(f => byId.set(f.id, f))).catch(() => {})));
+    // Canlı skor en fazla 4 saniye beklenir; gelmezse hazır dosyadaki bilgi gösterilir
+    await Promise.race([
+      Promise.all(open.map(id => leagueDay(id, date).then(r => r.fixtures.forEach(f => byId.set(f.id, f))).catch(() => {}))),
+      sleep(4000),
+    ]);
   }
   const fixtures = [...byId.values()].sort((x, y) => x.timestamp - y.timestamp);
   return { fixtures, fetchedAt: Date.now(), stale: false };
